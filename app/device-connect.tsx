@@ -10,6 +10,7 @@ import { ble, theme } from '../src/config';
 import { routes } from '../src/config/routes';
 import { useApp } from '../src/context/AppContext';
 import { connectGripDevice, disconnectGripDevice, sendCalibration, tareDevice } from '../src/ble/gripBle';
+import { emitSensorReading } from '../src/ble/sensorEvents';
 
 export default function DeviceConnectScreen() {
   const router = useRouter();
@@ -50,9 +51,10 @@ export default function DeviceConnectScreen() {
     try {
       await connectGripDevice({
         onStatus: (s) => setStatusText(s),
-        onSensorReading: ({ scaled }) => {
-          setReading(scaled);
+        onSensorReading: (data) => {
+          setReading(data.scaled);
           setLastReadingAt(new Date().toLocaleString());
+          emitSensorReading(data);
         },
       });
       setIsConnected(true);

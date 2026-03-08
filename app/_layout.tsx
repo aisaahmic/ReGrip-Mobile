@@ -1,6 +1,7 @@
 import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import Toast from 'react-native-toast-message';
 import 'react-native-reanimated';
 
 import { AppProvider } from '../src/context/AppContext';
@@ -14,7 +15,7 @@ export default function RootLayout() {
   const colorScheme = useColorScheme();
 
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+    <ThemeProvider value={DefaultTheme}>
       <AppProvider>
         <Stack>
           <Stack.Screen name="index" options={{ headerShown: false }} />
@@ -26,6 +27,7 @@ export default function RootLayout() {
           <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Measure Grip' }} />
         </Stack>
         <StatusBar style="auto" />
+        <Toast />
       </AppProvider>
     </ThemeProvider>
   );

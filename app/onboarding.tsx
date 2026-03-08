@@ -8,16 +8,26 @@ import { GradientBackground } from '../src/components/layout/GradientBackground'
 import { Button } from '../src/components/ui/Button';
 import { Card, CardContent, CardHeader } from '../src/components/ui/Card';
 import { SelectModal } from '../src/components/ui/SelectModal';
-import { options, theme } from '../src/config';
+import { theme } from '../src/config';
 import { routes } from '../src/config/routes';
 import { useApp, type UserProfile } from '../src/context/AppContext';
 import { formatISODate } from '../src/utils/dates';
+import { useTranslation } from '../src/hooks/useTranslation';
+import { useTranslatedOptions } from '../src/hooks/useTranslatedOptions';
 
 type Step1Data = Pick<UserProfile, 'birthDate' | 'gender' | 'weight' | 'height'>;
 
 export default function OnboardingScreen() {
+  const { t } = useTranslation();
+  const options = useTranslatedOptions();
   const router = useRouter();
-  const { completeOnboarding, tempUserData } = useApp();
+  const { completeOnboarding, tempUserData, hasCompletedOnboarding } = useApp();
+
+  useEffect(() => {
+    if (hasCompletedOnboarding) {
+      router.replace(routes.deviceConnect);
+    }
+  }, [hasCompletedOnboarding, router]);
 
   const [step, setStep] = useState<1 | 2>(1);
 
@@ -50,24 +60,31 @@ export default function OnboardingScreen() {
         <View style={styles.container}>
           <Card style={styles.card}>
             <CardHeader>
-              <Text style={styles.title}>Complete Your Profile</Text>
-              <Text style={styles.subtitle}>Help us personalize your rehabilitation program</Text>
+              <Text style={styles.title}>{t('onboarding.title')}</Text>
+              <Text style={styles.subtitle}>{t('onboarding.subtitle')}</Text>
             </CardHeader>
             <CardContent style={styles.content}>
-              <Text style={styles.label}>Birth Date</Text>
-              <Pressable style={styles.input} onPress={() => setBirthDateOpen(true)}>
+              <Text style={styles.label}>{t('onboarding.birthDate')}</Text>
+              <Pressable 
+                style={styles.input} 
+                onPress={() => {
+                  if (!birthDateOpen) {
+                    setBirthDateOpen(true);
+                  }
+                }}
+              >
                 <Text style={[styles.inputText, !birthDate ? styles.placeholderText : undefined]}>
-                  {birthDate || 'Select date'}
+                  {birthDate || t('onboarding.selectDate')}
                 </Text>
               </Pressable>
 
-              <Text style={styles.label}>Gender</Text>
+              <Text style={styles.label}>{t('onboarding.gender')}</Text>
               <View style={styles.row}>
-                <ChoiceButton title="Male" active={gender === 'male'} onPress={() => setGender('male')} />
-                <ChoiceButton title="Female" active={gender === 'female'} onPress={() => setGender('female')} />
+                <ChoiceButton title={t('options.genders.male')} active={gender === 'male'} onPress={() => setGender('male')} />
+                <ChoiceButton title={t('options.genders.female')} active={gender === 'female'} onPress={() => setGender('female')} />
               </View>
 
-              <Text style={styles.label}>Weight (kg)</Text>
+              <Text style={styles.label}>{t('onboarding.weight')}</Text>
               <TextInput
                 value={weight}
                 onChangeText={setWeight}
@@ -77,7 +94,7 @@ export default function OnboardingScreen() {
                 keyboardType="numeric"
               />
 
-              <Text style={styles.label}>Height (cm)</Text>
+              <Text style={styles.label}>{t('onboarding.height')}</Text>
               <TextInput
                 value={height}
                 onChangeText={setHeight}
@@ -88,7 +105,7 @@ export default function OnboardingScreen() {
               />
 
               <Button
-                title="Continue"
+                title={t('common.next')}
                 onPress={() => {
                   if (!step1Data) return;
                   setStep(2);
@@ -116,14 +133,14 @@ export default function OnboardingScreen() {
       <View style={styles.container}>
         <Card style={styles.card}>
           <CardHeader>
-            <Text style={styles.title}>Injury Information</Text>
+            <Text style={styles.title}>{t('onboarding.injuryInfo')}</Text>
             <Text style={styles.subtitle}>Tell us about your hand injury</Text>
           </CardHeader>
           <CardContent style={styles.content}>
-            <Text style={styles.label}>Dominant Hand</Text>
+            <Text style={styles.label}>{t('onboarding.dominantHand')}</Text>
             <View style={styles.row}>
               <ChoiceButton
-                title="Left"
+                title={t('options.hands.left')}
                 size="lg"
                 icon={
                   <View style={{ transform: [{ scaleX: -1 }] }}>
@@ -142,10 +159,10 @@ export default function OnboardingScreen() {
               />
             </View>
 
-            <Text style={styles.label}>Injured Hand</Text>
+            <Text style={styles.label}>{t('onboarding.injuredHand')}</Text>
             <View style={styles.row3}>
               <ChoiceButton
-                title="Left"
+                title={t('options.hands.left')}
                 size="lg"
                 icon={
                   <View style={{ transform: [{ scaleX: -1 }] }}>
@@ -156,14 +173,14 @@ export default function OnboardingScreen() {
                 onPress={() => setInjuredHand('left')}
               />
               <ChoiceButton
-                title="Right"
+                title={t('options.hands.right')}
                 size="lg"
                 icon={<Hand size={44} color={theme.colors.blue400} />}
                 active={injuredHand === 'right'}
                 onPress={() => setInjuredHand('right')}
               />
               <ChoiceButton
-                title="Both"
+                title={t('options.hands.both')}
                 size="lg"
                 icon={
                   <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -179,28 +196,35 @@ export default function OnboardingScreen() {
             </View>
 
             <SelectModal
-              label="Type of Hand Injury"
-              placeholder="Select injury type"
+              label={t('onboarding.injuryType')}
+              placeholder={t('onboarding.selectInjuryType')}
               value={injuryType}
               options={options.injuryTypes}
               onChange={(v) => setInjuryType(v)}
             />
 
-            <Text style={styles.label}>Injury Date</Text>
-            <Pressable style={styles.input} onPress={() => setInjuryDateOpen(true)}>
+            <Text style={styles.label}>{t('onboarding.injuryDate')}</Text>
+            <Pressable 
+              style={styles.input} 
+              onPress={() => {
+                if (!injuryDateOpen) {
+                  setInjuryDateOpen(true);
+                }
+              }}
+            >
               <Text style={[styles.inputText, !injuryDate ? styles.placeholderText : undefined]}>
-                {injuryDate || 'Select date'}
+                {injuryDate || t('onboarding.selectDate')}
               </Text>
             </Pressable>
 
             <View style={[styles.row, { marginTop: theme.spacing.sm }]}
             >
               <View style={{ flex: 1 }}>
-                <Button title="Back" variant="outline" onPress={() => setStep(1)} />
+                <Button title={t('common.back')} variant="outline" onPress={() => setStep(1)} />
               </View>
               <View style={{ flex: 1 }}>
                 <Button
-                  title="Continue"
+                  title={t('onboarding.complete')}
                   onPress={() => {
                     if (!step1Data) return;
                     if (!dominantHand || !injuredHand || !injuryType || !injuryDate) return;

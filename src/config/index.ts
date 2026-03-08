@@ -42,6 +42,20 @@ export const options = {
     { value: 'english', label: 'English' },
     { value: 'bosnian', label: 'Bosnian' },
   ],
+  genders: [
+    { value: 'male', label: 'Male' },
+    { value: 'female', label: 'Female' },
+    { value: 'other', label: 'Other' },
+  ],
+  hands: [
+    { value: 'left', label: 'Left' },
+    { value: 'right', label: 'Right' },
+    { value: 'both', label: 'Both' },
+  ],
+  dominantHands: [
+    { value: 'left', label: 'Left' },
+    { value: 'right', label: 'Right' },
+  ],
   injuryTypes: [
     { value: 'fracture', label: 'Fracture' },
     { value: 'sprain', label: 'Sprain' },
@@ -132,20 +146,15 @@ export const exercises: Record<ExerciseType, { id: string; name: string; descrip
 };
 
 export const seed = {
-  gripStrengthRecords: [
-    { id: '1', date: '2026-01-16', strength: 15 },
-    { id: '2', date: '2026-01-18', strength: 18 },
-    { id: '3', date: '2026-01-20', strength: 21 },
-    { id: '4', date: '2026-01-22', strength: 23 },
-  ],
-  currentGripStrength: 23,
+  gripStrengthRecords: [],
+  currentGripStrength: 0,
 };
 
 export const gripMeasurement = {
-  strengthMinKg: 20,
-  strengthMaxKg: 30,
-  durationMs: 2000,
-  tickMs: 200,
+  strengthMinKg: 0,
+  strengthMaxKg: 100,
+  durationMs: 7000,
+  tickMs: 700,
   tickStep: 10,
 };
 

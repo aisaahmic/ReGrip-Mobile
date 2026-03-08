@@ -11,22 +11,24 @@ import { APP_NAME, theme, type ExerciseType } from '../../src/config';
 import { routes } from '../../src/config/routes';
 import { useApp, type WeekProgress } from '../../src/context/AppContext';
 import { ExerciseFlow } from '../../src/features/exercise/ExerciseFlow';
+import { useTranslation } from '../../src/hooks/useTranslation';
 
 export default function TodaysExerciseTab() {
+  const { t } = useTranslation();
   const { weekProgress } = useApp();
   const [activeFlow, setActiveFlow] = useState<ExerciseType | null>(null);
 
   const days: { key: keyof WeekProgress; label: string }[] = useMemo(
     () => [
-      { key: 'monday', label: 'Mon' },
-      { key: 'tuesday', label: 'Tue' },
-      { key: 'wednesday', label: 'Wed' },
-      { key: 'thursday', label: 'Thu' },
-      { key: 'friday', label: 'Fri' },
-      { key: 'saturday', label: 'Sat' },
-      { key: 'sunday', label: 'Sun' },
+      { key: 'monday', label: t('days.mon') },
+      { key: 'tuesday', label: t('days.tue') },
+      { key: 'wednesday', label: t('days.wed') },
+      { key: 'thursday', label: t('days.thu') },
+      { key: 'friday', label: t('days.fri') },
+      { key: 'saturday', label: t('days.sat') },
+      { key: 'sunday', label: t('days.sun') },
     ],
-    []
+    [t]
   );
 
   const completedDays = useMemo(() => days.filter((d) => weekProgress[d.key]).length, [days, weekProgress]);
@@ -48,14 +50,14 @@ export default function TodaysExerciseTab() {
         <View style={styles.headerRow}>
           <Text style={styles.appTitle}>{APP_NAME}</Text>
           <Link href={routes.modal} asChild>
-            <Button title="Measure Grip" leftIcon={<Activity size={16} color={theme.colors.white} />} />
+            <Button title={t('home.measureGripStrength')} leftIcon={<Activity size={16} color={theme.colors.white} />} />
           </Link>
         </View>
 
         <Card>
           <CardHeader>
-            <Text style={styles.cardTitle}>Weekly Progress</Text>
-            <Text style={styles.cardSubtitle}>Track your exercise consistency this week</Text>
+            <Text style={styles.cardTitle}>{t('home.weeklyProgress')}</Text>
+            <Text style={styles.cardSubtitle}>{t('home.weeklyProgressSubtitle')}</Text>
           </CardHeader>
           <CardContent style={{ gap: 12 }}>
             <ProgressBar value={weekProgressPercentage} />
@@ -73,12 +75,12 @@ export default function TodaysExerciseTab() {
 
         <Card>
           <CardHeader>
-            <Text style={styles.cardTitle}>Start Today’s Exercise</Text>
-            <Text style={styles.cardSubtitle}>Complete your daily rehabilitation routine</Text>
+            <Text style={styles.cardTitle}>{t('home.completeExercise')}</Text>
+            <Text style={styles.cardSubtitle}>{t('home.completeExerciseSubtitle')}</Text>
           </CardHeader>
           <CardContent>
             <Button
-              title="Start"
+              title={t('exercises.startExercise')}
               leftIcon={<Activity size={18} color={theme.colors.white} />}
               onPress={() => setActiveFlow('daily')}
             />
@@ -87,30 +89,30 @@ export default function TodaysExerciseTab() {
 
         <Card>
           <CardHeader>
-            <Text style={styles.cardTitle}>Extra Exercises</Text>
-            <Text style={styles.cardSubtitle}>Optional exercises to boost your recovery</Text>
+            <Text style={styles.cardTitle}>{t('home.extraExercises')}</Text>
+            <Text style={styles.cardSubtitle}>{t('home.extraExercisesSubtitle')}</Text>
           </CardHeader>
           <CardContent style={{ gap: 12 }}>
             <View style={styles.extraRow}>
               <View style={{ flex: 1, gap: 4 }}>
-                <Text style={styles.extraTitle}>With Equipment</Text>
-                <Text style={styles.extraSubtitle}>Use resistance tools</Text>
+                <Text style={styles.extraTitle}>{t('exercises.withEquipment')}</Text>
+                <Text style={styles.extraSubtitle}>{t('home.useResistanceTools')}</Text>
               </View>
               <View style={styles.extraIcon}>
                 <Dumbbell size={22} color={theme.colors.blue400} />
               </View>
-              <Button title="Start" onPress={() => setActiveFlow('with-equipment')} />
+              <Button title={t('exercises.startExercise')} onPress={() => setActiveFlow('with-equipment')} />
             </View>
 
             <View style={styles.extraRow}>
               <View style={{ flex: 1, gap: 4 }}>
-                <Text style={styles.extraTitle}>Without Equipment</Text>
-                <Text style={styles.extraSubtitle}>Bodyweight exercises</Text>
+                <Text style={styles.extraTitle}>{t('exercises.withoutEquipment')}</Text>
+                <Text style={styles.extraSubtitle}>{t('home.bodyweightExercises')}</Text>
               </View>
               <View style={styles.extraIcon}>
                 <Hand size={22} color={theme.colors.blue400} />
               </View>
-              <Button title="Start" onPress={() => setActiveFlow('without-equipment')} />
+              <Button title={t('exercises.startExercise')} onPress={() => setActiveFlow('without-equipment')} />
             </View>
           </CardContent>
         </Card>

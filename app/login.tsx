@@ -4,6 +4,7 @@ import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { Activity } from 'lucide-react-native';
 
 import { signInWithEmailAndPassword } from 'firebase/auth';
+import { doc, getDoc } from 'firebase/firestore';
 
 import { GradientBackground } from '../src/components/layout/GradientBackground';
 import { Button } from '../src/components/ui/Button';
@@ -11,9 +12,11 @@ import { Card, CardContent, CardHeader } from '../src/components/ui/Card';
 import { APP_NAME, theme } from '../src/config';
 import { routes } from '../src/config/routes';
 import { useApp } from '../src/context/AppContext';
-import { auth } from '../src/firebase';
+import { auth, db } from '../src/firebase';
+import { useTranslation } from '../src/hooks/useTranslation';
 
 export default function LoginScreen() {
+  const { t } = useTranslation();
   const router = useRouter();
   const { login } = useApp();
 
@@ -24,7 +27,23 @@ export default function LoginScreen() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
-  const formValid = emailValid && password.length > 0;
+  const formValid = email.trim() && password.trim();
+
+  const getFirebaseErrorMessage = (error: any): string => {
+    const code = error?.code || '';
+    
+    // Firebase Auth error codes
+    if (code === 'auth/invalid-email') return t('auth.errors.invalidEmail');
+    if (code === 'auth/user-disabled') return t('auth.errors.userDisabled');
+    if (code === 'auth/user-not-found') return t('auth.errors.userNotFound');
+    if (code === 'auth/wrong-password') return t('auth.errors.wrongPassword');
+    if (code === 'auth/invalid-credential') return t('auth.errors.invalidCredential');
+    if (code === 'auth/too-many-requests') return t('auth.errors.tooManyRequests');
+    if (code === 'auth/network-request-failed') return t('auth.errors.networkError');
+    
+    // Generic fallback
+    return t('auth.errors.loginFailed');
+  };
 
   const deriveNameFromEmail = (rawEmail: string) => {
     const localPart = rawEmail.split('@')[0] ?? '';
@@ -59,11 +78,25 @@ export default function LoginScreen() {
       const displayName = nameFromAuth ? nameFromAuth : deriveNameFromEmail(trimmedEmail);
 
       login(displayName, trimmedEmail, password, cred.user.uid);
-      router.replace(routes.onboarding);
+      
+      // Wait for Firestore profile data to load before navigating
+      const userDocRef = doc(db, 'users', cred.user.uid);
+      const userDoc = await getDoc(userDocRef);
+      
+      if (userDoc.exists()) {
+        const data = userDoc.data();
+        const onboardingCompleted = Boolean(data?.onboardingCompleted);
+        
+        if (onboardingCompleted) {
+          router.replace('/(tabs)');
+        } else {
+          router.replace(routes.onboarding);
+        }
+      } else {
+        router.replace(routes.onboarding);
+      }
     } catch (e: any) {
-      const message = typeof e?.message === 'string' ? e.message : 'Login failed. Please try again.';
-      setError(message);
-    } finally {
+      setError(getFirebaseErrorMessage(e));
       setIsSubmitting(false);
     }
   };
@@ -78,33 +111,33 @@ export default function LoginScreen() {
                 <Activity size={40} color={theme.colors.blue400} />
                 <Text style={styles.appName}>{APP_NAME}</Text>
               </View>
-              <Text style={styles.title}>Welcome Back</Text>
-              <Text style={styles.subtitle}>Login to continue your rehabilitation journey</Text>
+              <Text style={styles.title}>{t('auth.loginTitle')}</Text>
+              <Text style={styles.subtitle}>{t('auth.loginSubtitle')}</Text>
             </View>
           </CardHeader>
           <CardContent style={styles.content}>
-            <Text style={styles.label}>Email</Text>
+            <Text style={styles.label}>{t('common.email')}</Text>
             <TextInput
               value={email}
               onChangeText={(v) => {
                 setEmail(v);
                 if (error) setError('');
               }}
-              placeholder="your@email.com"
+              placeholder={t('auth.emailPlaceholder')}
               placeholderTextColor={theme.colors.slate400}
               style={styles.input}
               autoCapitalize="none"
               keyboardType="email-address"
             />
 
-            <Text style={styles.label}>Password</Text>
+            <Text style={styles.label}>{t('common.password')}</Text>
             <TextInput
               value={password}
               onChangeText={(v) => {
                 setPassword(v);
                 if (error) setError('');
               }}
-              placeholder="••••••••"
+              placeholder={t('auth.passwordPlaceholder')}
               placeholderTextColor={theme.colors.slate400}
               style={styles.input}
               secureTextEntry
@@ -114,14 +147,14 @@ export default function LoginScreen() {
             {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
             <Button
-              title="Login"
+              title={t('common.login')}
               onPress={handleLogin}
               disabled={!formValid || isSubmitting}
               style={styles.primaryBtn}
             />
 
             <Button
-              title="No account? Sign Up"
+              title={t('auth.noAccount')}
               variant="ghost"
               onPress={() => router.replace(routes.signUp)}
               style={styles.secondaryBtn}

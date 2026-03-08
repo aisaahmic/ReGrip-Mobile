@@ -47,7 +47,7 @@ export function ExerciseFlow({ type, onComplete }: { type: ExerciseType; onCompl
   if (isComplete) {
     return (
       <View style={styles.container}>
-        <Button title="Back to Exercises" variant="ghost" onPress={handleBack} />
+        <Button title="Back to Exercises" onPress={handleBack} />
 
         <Card>
           <CardHeader>
@@ -64,7 +64,7 @@ export function ExerciseFlow({ type, onComplete }: { type: ExerciseType; onCompl
 
   return (
     <View style={styles.container}>
-      <Button title="Back" variant="ghost" onPress={handleBack} />
+      <Button title="Back" onPress={handleBack} />
 
       <View style={{ gap: 8 }}>
         <View style={styles.progressRow}>

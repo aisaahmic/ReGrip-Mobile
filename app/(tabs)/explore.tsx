@@ -9,19 +9,39 @@ import { Separator } from '../../src/components/ui/Separator';
 import { theme } from '../../src/config';
 import { useApp } from '../../src/context/AppContext';
 import { formatLongDate, formatShortMonthDay } from '../../src/utils/dates';
+import { useTranslation } from '../../src/hooks/useTranslation';
 
 export default function ProgressTab() {
+  const { t } = useTranslation();
   const { exerciseRecords, gripStrengthRecords, currentGripStrength } = useApp();
   const [showHistory, setShowHistory] = useState(false);
 
   const totalExercises = exerciseRecords.length;
 
   const chartData = useMemo(
-    () =>
-      gripStrengthRecords.map((r) => ({
-        date: formatShortMonthDay(r.date),
-        strength: r.strength,
-      })),
+    () => {
+      // Sort by createdAt timestamp to ensure chronological order
+      const sorted = [...gripStrengthRecords].sort((a, b) => {
+        const timeA = a.createdAt ?? 0;
+        const timeB = b.createdAt ?? 0;
+        return timeA - timeB; // Ascending order (oldest first)
+      });
+
+      return sorted.map((r) => {
+        // Always use createdAt timestamp for date and time
+        const dateLabel = new Date(r.createdAt!).toLocaleString('en-US', { 
+          month: 'short', 
+          day: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+        
+        return {
+          date: dateLabel,
+          strength: r.strength,
+        };
+      });
+    },
     [gripStrengthRecords]
   );
 
@@ -34,16 +54,16 @@ export default function ProgressTab() {
     return (
       <GradientBackground>
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-          <Button title="Back to Progress" variant="ghost" onPress={() => setShowHistory(false)} />
+          <Button title={t('progress.backToProgress')} onPress={() => setShowHistory(false)} />
 
           <Card>
             <CardHeader>
-              <Text style={styles.cardTitle}>Activity History</Text>
-              <Text style={styles.cardSubtitle}>Your complete exercise and measurement history</Text>
+              <Text style={styles.cardTitle}>{t('progress.activityHistory')}</Text>
+              <Text style={styles.cardSubtitle}>{t('progress.activityHistoryComplete')}</Text>
             </CardHeader>
             <CardContent style={{ gap: 12 }}>
               {allRecords.length === 0 ? (
-                <Text style={styles.mutedText}>No history yet. Start exercising to see your progress!</Text>
+                <Text style={styles.mutedText}>{t('progress.noHistory')}</Text>
               ) : (
                 <View style={{ gap: 12 }}>
                   {allRecords.map((r, idx) => (
@@ -80,44 +100,44 @@ export default function ProgressTab() {
   return (
     <GradientBackground>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <Text style={styles.pageTitle}>Progress</Text>
+        <Text style={styles.pageTitle}>{t('progress.title')}</Text>
 
         <Card>
           <CardHeader>
-            <Text style={styles.cardTitle}>Total Completed Exercises</Text>
-            <Text style={styles.cardSubtitle}>Your overall exercise count</Text>
+            <Text style={styles.cardTitle}>{t('progress.totalExercises')}</Text>
+            <Text style={styles.cardSubtitle}>{t('progress.totalExercisesSubtitle')}</Text>
           </CardHeader>
           <CardContent>
             <Text style={styles.bigBlue}>{totalExercises}</Text>
-            <Text style={styles.mutedText}>exercises completed</Text>
+            <Text style={styles.mutedText}>{t('progress.exercisesCompleted')}</Text>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <Text style={styles.cardTitle}>Current Grip Strength</Text>
-            <Text style={styles.cardSubtitle}>Your latest measurement</Text>
+            <Text style={styles.cardTitle}>{t('home.currentGripStrength')}</Text>
+            <Text style={styles.cardSubtitle}>{t('progress.currentGripStrengthSubtitle')}</Text>
           </CardHeader>
           <CardContent>
             <Text style={styles.bigGreen}>{currentGripStrength} kg</Text>
-            <Text style={styles.mutedText}>grip strength</Text>
+            <Text style={styles.mutedText}>{t('progress.gripStrengthLabel')}</Text>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <Text style={styles.cardTitle}>History</Text>
-            <Text style={styles.cardSubtitle}>View your exercise and measurement history</Text>
+            <Text style={styles.cardTitle}>{t('progress.activityHistory')}</Text>
+            <Text style={styles.cardSubtitle}>{t('progress.activityHistorySubtitle')}</Text>
           </CardHeader>
           <CardContent>
-            <Button title="View History" onPress={() => setShowHistory(true)} />
+            <Button title={t('progress.viewHistory')} onPress={() => setShowHistory(true)} />
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <Text style={styles.cardTitle}>Grip Strength Progress</Text>
-            <Text style={styles.cardSubtitle}>Track your improvement over time</Text>
+            <Text style={styles.cardTitle}>{t('progress.gripStrengthProgress')}</Text>
+            <Text style={styles.cardSubtitle}>{t('progress.gripStrengthProgressSubtitle')}</Text>
           </CardHeader>
           <CardContent style={{ gap: 12 }}>
             <GripStrengthChart data={chartData} />

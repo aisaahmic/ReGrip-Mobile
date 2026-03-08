@@ -13,8 +13,10 @@ import { APP_NAME, theme } from '../src/config';
 import { routes } from '../src/config/routes';
 import { useApp } from '../src/context/AppContext';
 import { auth, db } from '../src/firebase';
+import { useTranslation } from '../src/hooks/useTranslation';
 
 export default function SignUpScreen() {
+  const { t } = useTranslation();
   const router = useRouter();
   const { login } = useApp();
 
@@ -27,6 +29,26 @@ export default function SignUpScreen() {
 
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   const formValid = name.trim().length > 0 && emailValid && password.length > 0;
+
+  const getFirebaseErrorMessage = (error: any): string => {
+    const code = error?.code || '';
+    const message = error?.message || '';
+    
+    // Firebase Auth error codes
+    if (code === 'auth/email-already-in-use') return t('auth.errors.emailInUse');
+    if (code === 'auth/invalid-email') return t('auth.errors.invalidEmail');
+    if (code === 'auth/operation-not-allowed') return t('auth.errors.operationNotAllowed');
+    if (code === 'auth/weak-password') return t('auth.errors.weakPassword');
+    if (code === 'auth/network-request-failed') return t('auth.errors.networkError');
+    
+    // Firestore permission errors
+    if (code.includes('permission-denied') || message.includes('Missing or insufficient permissions')) {
+      return t('auth.errors.profileCreationFailed');
+    }
+    
+    // Generic fallback
+    return t('auth.errors.signUpFailed');
+  };
 
   const handleSignUp = async () => {
     const trimmedName = name.trim();
@@ -67,28 +89,13 @@ export default function SignUpScreen() {
           { merge: true }
         );
       } catch (writeErr: any) {
-        const code = typeof writeErr?.code === 'string' ? writeErr.code : '';
-        const rawMessage = typeof writeErr?.message === 'string' ? writeErr.message : '';
-
-        if (code.includes('permission-denied') || rawMessage.includes('Missing or insufficient permissions')) {
-          throw new Error(
-            'Account created, but failed to create your profile '
-          );
-        }
-
-        if (rawMessage.includes('Cloud Firestore API') || rawMessage.includes('firestore')) {
-          throw new Error(`Account created, but failed to write  profile: ${rawMessage}`);
-        }
-
         throw writeErr;
       }
 
       login(trimmedName, trimmedEmail, password, cred.user.uid);
       router.replace(routes.onboarding);
     } catch (e: any) {
-      const code = typeof e?.code === 'string' ? e.code : '';
-      const message = typeof e?.message === 'string' ? e.message : 'Sign up failed. Please try again.';
-      setError(code ? `${code}: ${message}` : message);
+      setError(getFirebaseErrorMessage(e));
     } finally {
       setIsSubmitting(false);
     }
@@ -104,46 +111,46 @@ export default function SignUpScreen() {
                 <Activity size={40} color={theme.colors.blue400} />
                 <Text style={styles.appName}>{APP_NAME}</Text>
               </View>
-              <Text style={styles.title}>Create Account</Text>
-              <Text style={styles.subtitle}>Sign up to start your rehabilitation journey</Text>
+              <Text style={styles.title}>{t('auth.signUpTitle')}</Text>
+              <Text style={styles.subtitle}>{t('auth.signUpSubtitle')}</Text>
             </View>
           </CardHeader>
           <CardContent style={styles.content}>
-            <Text style={styles.label}>Name</Text>
+            <Text style={styles.label}>{t('common.name')}</Text>
             <TextInput
               value={name}
               onChangeText={(v) => {
                 setName(v);
                 if (error) setError('');
               }}
-              placeholder="John Doe"
+              placeholder={t('onboarding.namePlaceholder')}
               placeholderTextColor={theme.colors.slate400}
               style={styles.input}
               autoCapitalize="words"
             />
 
-            <Text style={styles.label}>Email</Text>
+            <Text style={styles.label}>{t('common.email')}</Text>
             <TextInput
               value={email}
               onChangeText={(v) => {
                 setEmail(v);
                 if (error) setError('');
               }}
-              placeholder="your@email.com"
+              placeholder={t('auth.emailPlaceholder')}
               placeholderTextColor={theme.colors.slate400}
               style={styles.input}
               autoCapitalize="none"
               keyboardType="email-address"
             />
 
-            <Text style={styles.label}>Password</Text>
+            <Text style={styles.label}>{t('common.password')}</Text>
             <TextInput
               value={password}
               onChangeText={(v) => {
                 setPassword(v);
                 if (error) setError('');
               }}
-              placeholder="••••••••"
+              placeholder={t('auth.passwordPlaceholder')}
               placeholderTextColor={theme.colors.slate400}
               style={styles.input}
               secureTextEntry
@@ -153,14 +160,14 @@ export default function SignUpScreen() {
             {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
             <Button
-              title="Sign Up"
+              title={t('common.signUp')}
               onPress={handleSignUp}
               disabled={!formValid || isSubmitting}
               style={styles.primaryBtn}
             />
 
             <Button
-              title="Already have an account? Login"
+              title={t('auth.haveAccount')}
               variant="ghost"
               onPress={() => router.replace(routes.login)}
               style={styles.secondaryBtn}

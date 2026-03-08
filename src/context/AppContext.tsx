@@ -2,7 +2,7 @@ import React, { createContext, useContext, useEffect, useState, type ReactNode }
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { addDoc, collection, doc, getDocs, getDoc, query, serverTimestamp, setDoc, where } from 'firebase/firestore';
 
 import { seed, type ExerciseType } from '../config';
 import { auth, db } from '../firebase';
@@ -31,6 +31,7 @@ export interface GripStrengthRecord {
   id: string;
   date: string;
   strength: number;
+  createdAt?: number; // Timestamp in milliseconds
 }
 
 export interface WeekProgress {
@@ -88,7 +89,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [hasConnectedDevice, setHasConnectedDevice] = useState(false);
   const [authUid, setAuthUid] = useState<string | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
-  const [language, setLanguage] = useState('english');
+  const [language, setLanguageState] = useState('english');
+
+  const setLanguage = (lang: string) => {
+    setLanguageState(lang);
+    void AsyncStorage.setItem('regrip_language', lang);
+  };
   const [tempUserData, setTempUserData] = useState<{ name: string; email: string } | null>(null);
   const [weekProgress, setWeekProgress] = useState<WeekProgress>(defaultWeekProgress);
   const [exerciseRecords, setExerciseRecords] = useState<ExerciseRecord[]>([]);
@@ -114,6 +120,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
         maybeFinishInit();
       });
 
+    // Load saved language preference
+    void AsyncStorage.getItem('regrip_language')
+      .then((savedLang) => {
+        if (savedLang === 'bosnian' || savedLang === 'english') {
+          setLanguageState(savedLang);
+        }
+      });
+
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       if (!user) {
         setIsLoggedIn(false);
@@ -133,8 +147,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         email: user.email ?? '',
       });
 
-      void getDoc(doc(db, 'users', user.uid))
-        .then((snap) => {
+      void (async () => {
+        try {
+          const snap = await getDoc(doc(db, 'users', user.uid));
+          
           if (!snap.exists()) {
             setUserProfile(null);
             setHasCompletedOnboarding(false);
@@ -162,15 +178,102 @@ export function AppProvider({ children }: { children: ReactNode }) {
             injuryDate: typeof data?.injuryDate === 'string' ? data.injuryDate : '',
             injuryType: typeof data?.injuryType === 'string' ? data.injuryType : '',
           });
-        })
-        .catch(() => {
+
+          // Fetch exercise records
+          const exerciseQuery = query(
+            collection(db, 'exerciseRecords'),
+            where('userId', '==', user.uid)
+          );
+          const exerciseSnap = await getDocs(exerciseQuery);
+          const exercises: ExerciseRecord[] = exerciseSnap.docs.map((doc) => {
+            const d = doc.data();
+            return {
+              id: doc.id,
+              date: d.date ?? '',
+              type: d.type ?? 'daily',
+              completed: d.completed ?? true,
+            };
+          });
+          setExerciseRecords(exercises);
+
+          // Calculate week progress from exercise records
+          const now = new Date();
+          const startOfWeek = new Date(now);
+          startOfWeek.setDate(now.getDate() - now.getDay()); // Sunday
+          startOfWeek.setHours(0, 0, 0, 0);
+          
+          const endOfWeek = new Date(startOfWeek);
+          endOfWeek.setDate(startOfWeek.getDate() + 7);
+
+          const weekProgress: WeekProgress = {
+            sunday: false,
+            monday: false,
+            tuesday: false,
+            wednesday: false,
+            thursday: false,
+            friday: false,
+            saturday: false,
+          };
+
+          exercises.forEach((record) => {
+            const recordDate = new Date(record.date);
+            if (recordDate >= startOfWeek && recordDate < endOfWeek && record.completed) {
+              const dayOfWeek = recordDate.getDay();
+              const days: (keyof WeekProgress)[] = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+              weekProgress[days[dayOfWeek]] = true;
+            }
+          });
+
+          setWeekProgress(weekProgress);
+
+          // Fetch grip strength records
+          const gripQuery = query(
+            collection(db, 'gripRecords'),
+            where('userId', '==', user.uid)
+          );
+          const gripSnap = await getDocs(gripQuery);
+          const gripRecords: GripStrengthRecord[] = gripSnap.docs.map((doc) => {
+            const d = doc.data();
+            
+            // Handle Firestore Timestamp conversion
+            let timestamp = Date.now();
+            if (d.createdAt) {
+              if (typeof d.createdAt.toMillis === 'function') {
+                timestamp = d.createdAt.toMillis();
+              } else if (d.createdAt.seconds !== undefined) {
+                // Firestore Timestamp has seconds and nanoseconds
+                timestamp = d.createdAt.seconds * 1000 + (d.createdAt.nanoseconds || 0) / 1000000;
+              }
+            }
+            
+            return {
+              id: doc.id,
+              date: d.date ?? '',
+              strength: d.strength ?? 0,
+              createdAt: timestamp,
+            };
+          });
+          setGripStrengthRecords(gripRecords);
+
+          // Set current grip strength to the latest record
+          if (gripRecords.length > 0) {
+            // Sort by createdAt timestamp descending (most recent first)
+            const sorted = [...gripRecords].sort((a, b) => {
+              const timeA = a.createdAt ?? 0;
+              const timeB = b.createdAt ?? 0;
+              return timeB - timeA; // Descending order
+            });
+            setCurrentGripStrength(sorted[0].strength);
+          }
+        } catch (error) {
+          console.error('[AppContext] Error fetching user data:', error);
           setUserProfile(null);
           setHasCompletedOnboarding(false);
-        })
-        .finally(() => {
+        } finally {
           authHydrated = true;
-          maybeFinishInit();
-        });
+          setTimeout(() => maybeFinishInit(), 0);
+        }
+      })();
     });
 
     return unsubscribe;
@@ -255,17 +358,44 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const days: (keyof WeekProgress)[] = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
     const today = days[new Date().getDay()];
     markDayComplete(today);
+
+    const uid = authUid ?? auth.currentUser?.uid;
+    if (uid) {
+      void addDoc(collection(db, 'exerciseRecords'), {
+        userId: uid,
+        date: newRecord.date,
+        type: newRecord.type,
+        completed: newRecord.completed,
+        createdAt: serverTimestamp(),
+      }).catch((error) => {
+        console.error('[AppContext] Error saving exercise record:', error);
+      });
+    }
   };
 
   const addGripStrengthRecord = (strength: number) => {
+    const now = Date.now();
     const newRecord: GripStrengthRecord = {
-      id: Date.now().toString(),
+      id: now.toString(),
       date: new Date().toISOString().split('T')[0] ?? '',
       strength,
+      createdAt: now,
     };
 
     setGripStrengthRecords((prev) => [...prev, newRecord]);
     setCurrentGripStrength(strength);
+
+    const uid = authUid ?? auth.currentUser?.uid;
+    if (uid) {
+      void addDoc(collection(db, 'gripRecords'), {
+        userId: uid,
+        date: newRecord.date,
+        strength: newRecord.strength,
+        createdAt: serverTimestamp(),
+      }).catch((error) => {
+        console.error('[AppContext] Error saving grip strength record:', error);
+      });
+    }
   };
 
   return (
